@@ -1,0 +1,770 @@
+1
+00:00:00,300 --> 00:00:01,495
+Welcome to StreamSphere.
+
+2
+00:00:01,495 --> 00:00:06,674
+In this tutorial, we will build a mental
+model of a streaming application
+
+3
+00:00:06,674 --> 00:00:11,056
+from the browser all the way to the
+database and back.
+
+4
+00:00:11,056 --> 00:00:15,837
+We will walk through the development
+sequence, open the real app, and
+
+5
+00:00:15,837 --> 00:00:21,015
+investigate how it decides whether a
+viewer is allowed to play a video.
+
+6
+00:00:21,015 --> 00:00:25,796
+The catalog, sample titles, and billing
+operations are synthetic, so you can
+
+7
+00:00:25,796 --> 00:00:28,585
+reproduce the examples on your own
+computer.
+
+8
+00:00:28,585 --> 00:00:34,162
+By the end, you should be able to explain
+how each service connects and
+
+9
+00:00:34,162 --> 00:00:36,154
+demonstrate the major features yourself.
+
+10
+00:00:37,342 --> 00:00:40,833
+Start by separating interface, rules, and
+infrastructure.
+
+11
+00:00:40,833 --> 00:00:46,818
+React displays the interface, and Next J S
+handles routes and application
+
+12
+00:00:46,818 --> 00:00:47,317
+builds.
+
+13
+00:00:47,317 --> 00:00:51,307
+Express decides what requests the user may
+make.
+
+14
+00:00:51,307 --> 00:00:57,292
+Postgres keeps records that must survive a
+restart, while Redis helps move
+
+15
+00:00:57,292 --> 00:00:59,786
+processing jobs to a worker.
+
+16
+00:00:59,786 --> 00:01:06,270
+Fast A P I provides a narrow Python
+service for recommendations and media
+
+17
+00:01:06,270 --> 00:01:06,769
+processing.
+
+18
+00:01:06,769 --> 00:01:11,257
+F F mpeg does the resource intensive
+conversion work.
+
+19
+00:01:11,257 --> 00:01:15,746
+Docker Compose gives these components
+predictable names and addresses.
+
+20
+00:01:15,746 --> 00:01:20,734
+This separation lets us change the
+interface without moving authorization
+
+21
+00:01:20,734 --> 00:01:22,729
+rules into browser code.
+
+22
+00:01:23,925 --> 00:01:27,635
+Open PowerShell and change into the
+StreamSphere folder.
+
+23
+00:01:27,635 --> 00:01:31,809
+Check that Node, Python and Docker Compose
+are available.
+
+24
+00:01:31,809 --> 00:01:34,592
+Run setup dot P S one.
+
+25
+00:01:34,592 --> 00:01:38,302
+The script prepares the local environment
+and dependencies.
+
+26
+00:01:38,302 --> 00:01:44,795
+On the first run, Docker will also need to
+download base images and build
+
+27
+00:01:44,795 --> 00:01:45,722
+the containers.
+
+28
+00:01:45,722 --> 00:01:51,287
+Run start dot P S one and wait for the
+readiness checks.
+
+29
+00:01:51,287 --> 00:01:54,997
+Open localhost on port eighteen four four
+three.
+
+30
+00:01:54,997 --> 00:01:59,635
+The certificate is issued by the project’s
+local development authority.
+
+31
+00:01:59,635 --> 00:02:02,881
+The certificate check script verifies this
+explicitly.
+
+32
+00:02:02,881 --> 00:02:09,374
+For sign in, use a demo account and the
+generated password from your own
+
+33
+00:02:09,374 --> 00:02:10,302
+environment file.
+
+34
+00:02:10,302 --> 00:02:12,157
+Keep that value private.
+
+35
+00:02:13,342 --> 00:02:16,539
+Here is a quick tour of the repository.
+
+36
+00:02:16,539 --> 00:02:22,535
+Start in the front end folder if you want
+to change what the viewer sees.
+
+37
+00:02:22,535 --> 00:02:28,131
+Start in the back end app file if you want
+to find a route.
+
+38
+00:02:28,131 --> 00:02:32,928
+Once you know the route, open the feature
+module that owns it.
+
+39
+00:02:32,928 --> 00:02:37,325
+The database directory is where you find
+indexes, constraints, and schema
+
+40
+00:02:37,325 --> 00:02:37,725
+changes.
+
+41
+00:02:37,725 --> 00:02:40,523
+The processing service is the Python
+boundary.
+
+42
+00:02:40,523 --> 00:02:45,719
+Tests and evidence belong in their own
+folders, so you can compare the
+
+43
+00:02:45,719 --> 00:02:48,117
+intended behavior against the real result.
+
+44
+00:02:48,117 --> 00:02:52,115
+Use the assessment guides when you want a
+focused demonstration.
+
+45
+00:02:53,300 --> 00:02:54,649
+Follow one request.
+
+46
+00:02:54,649 --> 00:03:00,494
+The browser contacts Caddy using the local
+H T T P S address.
+
+47
+00:03:00,494 --> 00:03:04,540
+A page request is forwarded to Next J S.
+
+48
+00:03:04,540 --> 00:03:10,385
+When the page fetches the catalog, the API
+path is forwarded to Express.
+
+49
+00:03:10,385 --> 00:03:13,982
+Express asks Postgres for the current
+published titles.
+
+50
+00:03:13,982 --> 00:03:18,478
+It returns the response, and React renders
+the visible cards.
+
+51
+00:03:18,478 --> 00:03:19,827
+Processing is different.
+
+52
+00:03:19,827 --> 00:03:25,671
+A request might arrive quickly, but
+encoding the video can take longer, so
+
+53
+00:03:25,671 --> 00:03:30,167
+Express writes a job instead of making the
+browser wait.
+
+54
+00:03:30,167 --> 00:03:35,563
+A worker later forwards the job to Python
+and saves the result.
+
+55
+00:03:36,758 --> 00:03:39,690
+The database is the source of truth.
+
+56
+00:03:39,690 --> 00:03:43,040
+A user may have roles and a subscription.
+
+57
+00:03:43,040 --> 00:03:48,484
+The subscription points to a plan, and the
+plan supplies capabilities and a
+
+58
+00:03:48,484 --> 00:03:49,322
+device limit.
+
+59
+00:03:49,322 --> 00:03:53,091
+A catalog title is separate from its media
+asset.
+
+60
+00:03:53,091 --> 00:03:57,278
+That lets an editor correct metadata
+without uploading video again.
+
+61
+00:03:57,278 --> 00:04:01,466
+Sessions connect a user and device to the
+authorized asset.
+
+62
+00:04:01,466 --> 00:04:07,329
+In a race between two requests, the
+account row can be locked for the
+
+63
+00:04:07,329 --> 00:04:09,004
+duration of a transaction.
+
+64
+00:04:09,004 --> 00:04:13,192
+This is particularly useful when the
+application allows only one
+
+65
+00:04:13,192 --> 00:04:18,636
+simultaneous device and both devices ask
+to play at almost the same time.
+
+66
+00:04:19,842 --> 00:04:23,369
+Next, build the API around the data model.
+
+67
+00:04:23,369 --> 00:04:28,220
+Express gives us route handlers, and Zod
+validates untrusted values before
+
+68
+00:04:28,220 --> 00:04:30,425
+those values reach database code.
+
+69
+00:04:30,425 --> 00:04:34,834
+The catalog request is a simple first
+route to implement.
+
+70
+00:04:34,834 --> 00:04:40,126
+It accepts search and filter parameters
+and returns a list with pagination
+
+71
+00:04:40,126 --> 00:04:40,567
+information.
+
+72
+00:04:40,567 --> 00:04:45,417
+Later, authenticated routes use the same
+request pipeline and add identity
+
+73
+00:04:45,417 --> 00:04:46,740
+or permission checks.
+
+74
+00:04:46,740 --> 00:04:52,473
+Open Swagger to see which operation takes
+an input and what comes back.
+
+75
+00:04:52,473 --> 00:04:58,205
+A beginner debugging tip is to save the
+request identifier when a call
+
+76
+00:04:58,205 --> 00:05:02,174
+fails, then search for it in the API logs.
+
+77
+00:05:03,383 --> 00:05:07,897
+Now that the API exists, build a screen
+against it.
+
+78
+00:05:07,897 --> 00:05:13,765
+The catalog screen takes input from its
+search form, puts those values into
+
+79
+00:05:13,765 --> 00:05:17,377
+the address bar, and requests the filtered
+data.
+
+80
+00:05:17,377 --> 00:05:22,342
+TanStack Query tracks loading and error
+states and helps avoid manually
+
+81
+00:05:22,342 --> 00:05:23,696
+synchronizing every screen.
+
+82
+00:05:23,696 --> 00:05:28,662
+In the live app, choose Browse, enter
+Silent, and press Apply.
+
+83
+00:05:28,662 --> 00:05:31,370
+The results narrow to Silent Current.
+
+84
+00:05:31,370 --> 00:05:34,981
+Click the card to open the details page.
+
+85
+00:05:34,981 --> 00:05:37,689
+Notice that the address changes too.
+
+86
+00:05:37,689 --> 00:05:42,655
+Keeping search inputs in the address makes
+the selected filter reproducible
+
+87
+00:05:42,655 --> 00:05:46,266
+when you reload or share a local link.
+
+88
+00:05:47,467 --> 00:05:49,617
+Watch the search field.
+
+89
+00:05:49,617 --> 00:05:53,917
+Applying Silent narrows the catalog to
+Silent Current.
+
+90
+00:05:53,917 --> 00:05:57,680
+The result opens the corresponding title
+page.
+
+91
+00:06:00,467 --> 00:06:05,538
+A title page does not simply point to a
+public video file.
+
+92
+00:06:05,538 --> 00:06:09,764
+The player first asks Express for a short
+lived ticket.
+
+93
+00:06:09,764 --> 00:06:14,412
+Express verifies the plan and device limit
+before creating a session.
+
+94
+00:06:14,412 --> 00:06:19,906
+Redeeming that ticket exchanges it for a
+cookie scoped to the stream path.
+
+95
+00:06:19,906 --> 00:06:24,977
+A media player may request just part of
+the file when seeking.
+
+96
+00:06:24,977 --> 00:06:30,048
+On each of those requests, the server
+checks the live entitlement and
+
+97
+00:06:30,048 --> 00:06:30,893
+session state.
+
+98
+00:06:30,893 --> 00:06:34,273
+While the viewer watches, the player
+submits progress.
+
+99
+00:06:34,273 --> 00:06:39,767
+Pause to save a position, then open the
+library and find the viewing
+
+100
+00:06:39,767 --> 00:06:40,190
+history.
+
+101
+00:06:41,383 --> 00:06:45,165
+Start protected playback and observe the
+real video.
+
+102
+00:06:45,165 --> 00:06:50,836
+After pausing and ending the session, open
+My Library and select History.
+
+103
+00:06:54,383 --> 00:06:57,210
+This is the central assessment
+demonstration.
+
+104
+00:06:57,210 --> 00:06:59,095
+Run the capstone script.
+
+105
+00:06:59,095 --> 00:07:04,748
+The test first creates an active
+subscription and successfully reads part
+of
+
+106
+00:07:04,748 --> 00:07:06,161
+the selected video.
+
+107
+00:07:06,161 --> 00:07:10,872
+Two oh six means the server delivered a
+partial response.
+
+108
+00:07:10,872 --> 00:07:14,170
+Next, the support API expires the
+subscription.
+
+109
+00:07:14,170 --> 00:07:20,295
+The test then tries an earlier valid
+stream grant and an unused playback
+
+110
+00:07:20,295 --> 00:07:20,766
+ticket.
+
+111
+00:07:20,766 --> 00:07:24,064
+Both are denied with four oh three.
+
+112
+00:07:24,064 --> 00:07:28,775
+Finally, the test renews the subscription,
+obtains fresh authorization, and
+
+113
+00:07:28,775 --> 00:07:31,131
+receives two oh six again.
+
+114
+00:07:31,131 --> 00:07:37,255
+The important detail is the current
+database check at the moment bytes are
+
+115
+00:07:37,255 --> 00:07:37,726
+requested.
+
+116
+00:07:38,925 --> 00:07:43,402
+An upload starts with a content slug and a
+source file.
+
+117
+00:07:43,402 --> 00:07:47,878
+The route verifies the caller’s media
+permission, checks the upload, and
+
+118
+00:07:47,878 --> 00:07:50,727
+stores the source under a content digest.
+
+119
+00:07:50,727 --> 00:07:54,390
+The Postgres job row is created before
+work begins.
+
+120
+00:07:54,390 --> 00:07:58,053
+Bull M Q delivers the job to the worker.
+
+121
+00:07:58,053 --> 00:08:03,751
+The worker calls the Python service, which
+checks the file with F F probe
+
+122
+00:08:03,751 --> 00:08:06,599
+and converts it with F F mpeg.
+
+123
+00:08:06,599 --> 00:08:10,262
+A thumbnail provides a second output you
+can inspect.
+
+124
+00:08:10,262 --> 00:08:15,146
+The benchmark runs against the real
+processor and checks that the sample
+
+125
+00:08:15,146 --> 00:08:19,623
+measures twelve seconds at nine hundred
+sixty by five hundred forty.
+
+126
+00:08:20,842 --> 00:08:24,998
+Open the Studio area with the
+administrator demo account.
+
+127
+00:08:24,998 --> 00:08:31,001
+Start in Catalog management, where you can
+select a title and inspect its
+
+128
+00:08:31,001 --> 00:08:31,463
+metadata.
+
+129
+00:08:31,463 --> 00:08:37,005
+Then open Media and processing to see
+uploaded assets and job status.
+
+130
+00:08:37,005 --> 00:08:38,852
+Finally, open Viewing analytics.
+
+131
+00:08:38,852 --> 00:08:44,393
+The dashboard reports measured counts from
+local state, which can change as
+
+132
+00:08:44,393 --> 00:08:46,702
+you run your own demos.
+
+133
+00:08:46,702 --> 00:08:51,782
+On the viewer side, the recommendation
+service ranks titles using viewing
+
+134
+00:08:51,782 --> 00:08:53,629
+history and genre affinity.
+
+135
+00:08:53,629 --> 00:08:56,400
+New viewers receive popularity based
+results.
+
+136
+00:08:56,400 --> 00:09:02,865
+If the recommendation service is slow, the
+API has a time limit and can
+
+137
+00:09:02,865 --> 00:09:05,174
+still serve a fallback list.
+
+138
+00:09:06,383 --> 00:09:12,029
+An administrator can select a catalog
+title, inspect processing jobs, and
+
+139
+00:09:12,029 --> 00:09:13,055
+open analytics.
+
+140
+00:09:13,055 --> 00:09:17,161
+The counts are read from this local
+instance.
+
+141
+00:09:19,383 --> 00:09:24,001
+If you were rebuilding StreamSphere, start
+with a single journey.
+
+142
+00:09:24,001 --> 00:09:28,618
+A viewer can open a catalog and see
+published titles.
+
+143
+00:09:28,618 --> 00:09:34,621
+Seed the database, write the route, and
+then render the route in the
+
+144
+00:09:34,621 --> 00:09:35,083
+browser.
+
+145
+00:09:35,083 --> 00:09:39,701
+Add accounts and permissions next, because
+protected playback and the
+
+146
+00:09:39,701 --> 00:09:42,009
+operator screens need those rules.
+
+147
+00:09:42,009 --> 00:09:46,165
+Implement one complete playback path
+before trying advanced features.
+
+148
+00:09:46,165 --> 00:09:49,397
+Then add the upload worker and
+recommendations.
+
+149
+00:09:49,397 --> 00:09:55,400
+Finally, run the system in Compose and
+write tests for both success and
+
+150
+00:09:55,400 --> 00:09:55,862
+failure.
+
+151
+00:09:55,862 --> 00:10:00,479
+The project’s history and assessment
+evidence help explain what was
+
+152
+00:10:00,479 --> 00:10:04,635
+delivered, while this sequence provides a
+practical learning order.
+
+153
+00:10:05,842 --> 00:10:10,365
+To present the project, show something the
+audience can follow.
+
+154
+00:10:10,365 --> 00:10:13,983
+Start with the catalog and real video
+playback.
+
+155
+00:10:13,983 --> 00:10:19,411
+Then show the architecture and explain why
+one origin leads to several
+
+156
+00:10:19,411 --> 00:10:19,864
+services.
+
+157
+00:10:19,864 --> 00:10:25,291
+Run the capstone to demonstrate that the
+subscription rule is enforced by
+
+158
+00:10:25,291 --> 00:10:28,005
+the server, even with old credentials.
+
+159
+00:10:28,005 --> 00:10:33,433
+End in Studio or Prometheus so the
+audience sees how operators understand
+
+160
+00:10:33,433 --> 00:10:34,338
+the system.
+
+161
+00:10:34,338 --> 00:10:38,861
+Automated evidence covers twenty eight
+passing tests in the recorded
+
+162
+00:10:38,861 --> 00:10:39,766
+verification run.
+
+163
+00:10:39,766 --> 00:10:44,289
+You can find the underlying logs,
+screenshots, restore check, and
+
+164
+00:10:44,289 --> 00:10:47,003
+benchmarking results in the evidence
+index.
+
+165
+00:10:47,003 --> 00:10:52,883
+That gives you a clear path from a claim
+to a reproducible result.

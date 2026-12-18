@@ -1,0 +1,19 @@
+StreamSphere tutorial chapters
+
+00:00:00  What we built
+00:00:37  Tools and responsibilities
+00:01:23  Install and start locally
+00:02:13  Read the folder structure
+00:02:53  Trace a browser request
+00:03:36  Model the database
+00:04:19  Build the Express API
+00:05:03  Build the Next.js interface
+00:05:47  Live demo - browse
+00:06:00  Authorize playback and sync progress
+00:06:41  Live demo - play
+00:06:54  Demonstrate subscription expiry
+00:07:38  Upload and process an MP4
+00:08:20  Open the operational screens
+00:09:06  Live demo - studio
+00:09:19  Reconstruct the development sequence
+00:10:05  Verify and present the project
